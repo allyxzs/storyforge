@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StoryForge — Editor de diálogos e histórias para jogos</title>
+<style>
+  *{box-sizing:border-box}
+  :root{--bg:#1b1420;--panel:#2a2033;--panel2:#332840;--line:#4a3a5c;--txt:#f2eaf6;--mut:#b9a8c9;--acc:#ff5c8a;--acc2:#2dd4ff;--ok:#3ddc97;--warn:#ffd23f;--bad:#ff6b6b}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{max-width:1180px;margin:0 auto;padding:18px 16px 6px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+  header canvas{width:64px;height:64px;image-rendering:pixelated;border-radius:12px;background:#241a2e;border:2px solid var(--line)}
+  header h1{margin:0;font-size:30px} header h1 b{color:var(--acc)}
+  header p{margin:2px 0 0;color:var(--mut);font-size:14px}
+  .spacer{flex:1}
+  main{max-width:1180px;margin:0 auto;padding:10px 16px 40px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+  button{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:9px 14px;font-size:14px;font-weight:700;cursor:pointer}
+  button.ghost{background:var(--panel2);color:var(--txt);border:1px solid var(--line)}
+  button.small{padding:5px 9px;font-size:12px;border-radius:8px}
+  button.danger{background:#5c2430;color:#ffb3c0}
+  button:disabled{opacity:.45;cursor:default}
+  input,select,textarea{background:#1e1626;color:var(--txt);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:14px;font-family:inherit}
+  textarea{width:100%;min-height:74px;resize:vertical}
+  label{font-size:12px;color:var(--mut);display:block;margin:10px 0 4px}
+  .grid{display:grid;grid-template-columns:300px 1fr;gap:14px;align-items:start}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .card h2{margin:0 0 8px;font-size:17px}
+  .card h3{margin:14px 0 6px;font-size:14px;color:var(--mut)}
+  .stats{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .stat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px}
+  .stat b{display:block;font-size:18px;color:var(--acc2)}
+  .node{border:1px solid var(--line);border-radius:11px;padding:10px;margin:8px 0;background:var(--panel2);cursor:pointer}
+  .node.sel{border-color:var(--acc2);box-shadow:0 0 0 1px var(--acc2)}
+  .node .tag{font-size:11px;font-weight:700;padding:2px 7px;border-radius:20px;background:#1e1626;border:1px solid var(--line)}
+  .node .tag.fala{color:var(--acc2)} .node .tag.escolha{color:var(--warn)} .node .tag.fim{color:var(--ok)}
+  .node .txt{font-size:13px;margin:6px 0;color:var(--txt)}
+  .node .meta{font-size:12px;color:var(--mut)}
+  .warn-badge{color:var(--warn);font-size:12px;font-weight:700}
+  .opt-row{display:flex;gap:6px;margin:6px 0;align-items:center}
+  .opt-row input{flex:1}
+  .kbd{background:#1e1626;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:1px 6px;font-size:12px}
+  /* Modo Jogar */
+  #playView{display:none}
+  .stage{max-width:760px;margin:0 auto;background:linear-gradient(180deg,#2c1e3a,#1d1426);border:1px solid var(--line);border-radius:16px;padding:18px}
+  .stage .who{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+  .stage .who canvas{width:96px;height:96px;image-rendering:pixelated;border-radius:12px;background:#241a2e;border:2px solid var(--line)}
+  .stage .who .name{font-size:20px;font-weight:800}
+  .stage .who .expr{font-size:13px;color:var(--mut)}
+  .dlg{border:2px solid var(--acc2);border-radius:14px;padding:16px 18px;font-size:18px;line-height:1.55;min-height:96px;background:#241a2e;cursor:pointer}
+  .dlg .hint{font-size:12px;color:var(--mut);margin-top:10px}
+  .choices{display:grid;gap:8px;margin-top:12px}
+  .choices button{background:var(--panel2);border:1px solid var(--acc2);color:var(--txt);text-align:left;padding:12px 14px;font-size:16px}
+  .choices button:hover{background:#3d2f52}
+  .endbox{text-align:center;padding:24px 0}
+  .endbox .big{font-size:26px;font-weight:800;color:var(--ok)}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#332840;border:1px solid var(--line);color:var(--txt);padding:10px 16px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;z-index:50}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  footer{max-width:1180px;margin:0 auto;padding:0 16px 30px;color:var(--mut);font-size:13px;text-align:center}
+  footer a{color:var(--acc2)}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <canvas id="mascot" width="16" height="16" title="Lia"></canvas>
+  <div>
+    <h1>Story<b>Forge</b></h1>
+    <p>Editor de diálogos e histórias para jogos — escreva falas, ramifique escolhas e jogue a cena na hora.</p>
+  </div>
+  <div class="spacer"></div>
+  <div class="bar" style="margin:0">
+    <button id="btnPlayTop">▶ Jogar cena</button>
+    <button id="btnEditorTop" class="ghost hidden">✏️ Voltar ao editor</button>
+  </div>
+</header>
+
+<main>
+  <!-- ============ EDITOR ============ -->
+  <div id="editorView">
+    <div class="bar">
+      <label style="margin:0">Cena:</label>
+      <select id="sceneSelect" style="min-width:220px"></select>
+      <button id="btnNewScene" class="ghost">＋ Nova cena</button>
+      <button id="btnDupScene" class="ghost">⧉ Duplicar</button>
+      <button id="btnDelScene" class="ghost danger">🗑 Excluir cena</button>
+      <span class="spacer"></span>
+      <button id="btnExportJson" class="ghost">⬇ Exportar JSON</button>
+      <button id="btnExportTxt" class="ghost">⬇ Exportar roteiro (.txt)</button>
+      <button id="btnImportJson" class="ghost">⬆ Importar JSON</button>
+      <input type="file" id="fileImport" accept=".json,application/json" class="hidden">
+    </div>
+
+    <div class="stats" id="stats"></div>
+
+    <div class="grid">
+      <!-- Lista de nós -->
+      <section class="card">
+        <h2>🧩 Nós da cena</h2>
+        <div class="bar" style="margin:0 0 6px">
+          <button id="btnAddFala" class="small">＋ Fala</button>
+          <button id="btnAddEscolha" class="small">＋ Escolha</button>
+          <button id="btnAddFim" class="small">＋ Fim</button>
+        </div>
+        <p style="font-size:12px;color:var(--mut);margin:4px 0">Clique num nó para editar. <span class="warn-badge">⚠</span> marca nó órfão (ninguém chega nele) ou sem saída.</p>
+        <div id="nodeList"></div>
+      </section>
+
+      <!-- Editor do nó -->
+      <section class="card">
+        <h2>✏️ Editar nó <span id="editNodeId" style="color:var(--acc2)"></span></h2>
+        <div id="nodeEditor">
+          <label>Tipo</label>
+          <select id="fType">
+            <option value="fala">💬 Fala</option>
+            <option value="escolha">🔀 Escolha</option>
+            <option value="fim">🏁 Fim de cena</option>
+          </select>
+          <div id="charFields">
+            <label>Personagem</label>
+            <select id="fChar"></select>
+            <label>Expressão</label>
+            <select id="fExpr"></select>
+            <div style="display:flex;gap:12px;align-items:end">
+              <div style="flex:1">
+                <label>Texto da fala</label>
+                <textarea id="fText" placeholder="Escreva a fala aqui..."></textarea>
+              </div>
+              <canvas id="previewPortrait" width="16" height="16" style="width:80px;height:80px;image-rendering:pixelated;border-radius:10px;background:#241a2e;border:2px solid var(--line);margin-bottom:4px"></canvas>
+            </div>
+            <div id="falaNextWrap">
+              <label>Depois desta fala, ir para</label>
+              <select id="fNext" style="width:100%"></select>
+            </div>
+          </div>
+          <div id="choiceFields" class="hidden">
+            <label>Pergunta / texto da escolha</label>
+            <textarea id="fChoiceText" placeholder="Ex.: O que a Lia vai fazer agora?"></textarea>
+            <h3>Opções (2 a 4)</h3>
+            <div id="optList"></div>
+            <button id="btnAddOpt" class="ghost small">＋ Adicionar opção</button>
+          </div>
+          <div id="fimFields" class="hidden">
+            <label>Texto de encerramento</label>
+            <textarea id="fEndText" placeholder="Ex.: Fim da cena."></textarea>
+          </div>
+          <div class="bar">
+            <button id="btnDelNode" class="danger">🗑 Excluir nó</button>
+            <span style="font-size:12px;color:var(--mut)">As mudanças são salvas na hora (autosave).</span>
+          </div>
+        </div>
+        <p id="noNodeMsg" class="hidden" style="color:var(--mut)">Nenhum nó selecionado. Crie um nó ou clique num nó da lista.</p>
+      </section>
+    </div>
+
+    <section class="card" style="margin-top:14px">
+      <h2>🎭 Personagens</h2>
+      <p style="font-size:13px;color:var(--mut);margin:4px 0">Lia, Yume, Tatsuya, Lari e o Narrador — retratos desenhados por código no estilo pixel art da Lia. Cada um tem as expressões neutra, feliz, surpresa, triste e brava.</p>
+      <div id="charGallery" style="display:flex;gap:14px;flex-wrap:wrap"></div>
+    </section>
+  </div>
+
+  <!-- ============ MODO JOGAR ============ -->
+  <div id="playView">
+    <div class="bar">
+      <button id="btnBackEditor" class="ghost">← Voltar ao editor</button>
+      <button id="btnRestart" class="ghost">↺ Recomeçar cena</button>
+      <span style="font-size:13px;color:var(--mut)">Clique na caixa de diálogo ou aperte <span class="kbd">Espaço</span> para avançar.</span>
+    </div>
+    <div class="stage">
+      <div id="playContent"></div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  Feito com ♥ e JavaScript puro — suas histórias nunca saem do seu navegador.<br>
+  Parte da família Forge, junto com <a href="https://allyxzs.github.io/beatforge/">BeatForge</a> (beat maker), <a href="https://allyxzs.github.io/pixelforge/">PixelForge</a> (pixel art), <a href="https://allyxzs.github.io/paletteforge/">PaletteForge</a> (paletas), <a href="https://allyxzs.github.io/tileforge/">TileForge</a> (mapas em tiles) e <a href="https://allyxzs.github.io/sfxforge/">SfxForge</a> (efeitos sonoros).
+</footer>
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ================= Lia — mesma arte do PaletteForge/PixelForge ================= */
+const LIA_COLORS = { H:"#99293f", S:"#eaa886", E:"#2f6fd0", B:"#23232b", W:"#f5f5f5" };
+const LIA_MAP = [
+  "....HHHHHHHH....","...HHHHHHHHHH...","..HHHHHHHHHHHH..","..HHSSSSSSSSHH..",
+  "..HSSSSSSSSSSH..","..HSSESSSSESSH..","..HSSSSSSSSSSH..","...SSSSSSSSSS...",
+  "...SSSSSSSSSS...","....HHHHHHHH....","...HHHHHHHHHH...","..HHHHBBBBHHHH..",
+  "..HHHBBBBBBHHH..","..HHBBBBBBBBHH..","...BBBBBBBBBB...","...WW......WW..."
+];
+
+/* ================= Personagens (retratos 16x16 desenhados por código) ================= */
+const CHARS = {
+  lia:      { name:"Lia",      hair:"#99293f", skin:"#eaa886", eye:"#2f6fd0", style:"long"  },
+  yume:     { name:"Yume",     hair:"#f2c94c", skin:"#f7d3a8", eye:"#2e9e5b", style:"twin"  },
+  tatsuya:  { name:"Tatsuya",  hair:"#e8b84b", skin:"#eec39a", eye:"#7a4a21", style:"short" },
+  lari:     { name:"Lari",     hair:"#7b5ea7", skin:"#f0c9a0", eye:"#b3541e", style:"mid"   },
+  narrador: { name:"Narrador", hair:"#3d3d5c", skin:"#2b2b40", eye:"#ffd23f", style:"hood"  },
+};
+const EXPRS = ["neutra","feliz","surpresa","triste","brava"];
+const EXPR_LABEL = { neutra:"Neutra", feliz:"Feliz", surpresa:"Surpresa", triste:"Triste", brava:"Brava" };
+
+/* Base do rosto (sem olhos/boca): H=cabelo, S=pele, .=vazio */
+function baseMap(style){
+  const H="H", S="S", _=".";
+  if(style==="short") return [
+    "....HHHHHHHH....","...HHHHHHHHHH...","..HHHHHHHHHHHH..","..HHHSSSSSSHHH..",
+    "..HHSSSSSSSSHH..","..HSSSSSSSSSSH..","..HSSSSSSSSSSH..","..HSSSSSSSSSSH..",
+    "...SSSSSSSSSS...","...SSSSSSSSSS...","....SSSSSSSS....","....SSSSSSSS....",
+    ".....SSSSSS.....","......SSSS......","................","................"];
+  if(style==="twin") return [
+    "..HH........HH..","..HHH......HHH..","..HHHHHHHHHHHH..","..HHHHHHHHHHHH..",
+    "..HHSSSSSSSSHH..","..HSSSSSSSSSSH..","..HSSSSSSSSSSH..","..HSSSSSSSSSSH..",
+    "..HSSSSSSSSSSH..","..HSSSSSSSSSSH..","..HSSSSSSSSSSH..","..HSSSSSSSSSSH..",
+    "..HSSSSSSSSSSH..","...SSSSSSSSSS...","....SSSSSSSS....","................"];
+  if(style==="mid") return [
+    "....HHHHHHHH....","...HHHHHHHHHH...","..HHHHHHHHHHHH..","..HHHHHHHHHHHH..",
+    "..HHSSSSSSSSHH..","..HSSSSSSSSSSH..","..HSSSSSSSSSSH..","..HSSSSSSSSSSH..",
+    "..HSSSSSSSSSSH..","..HSSSSSSSSSSH..","..HSSSSSSSSSSH..","..HSSSSSSSSSSH..",
+    "...SSSSSSSSSS...","....SSSSSSSS....","................","................"];
+  if(style==="hood") return [
+    "....HHHHHHHH....","...HHHHHHHHHH...","..HHHHHHHHHHHH..","..HHHHHHHHHHHH..",
+    "..HHHSSSSSSHHH..","..HHSSSSSSSSHH..","..HHSSSSSSSSHH..","..HHSSSSSSSSHH..",
+    "..HHSSSSSSSSHH..","..HHSSSSSSSSHH..","..HHSSSSSSSSHH..","...HHHHHHHHHH...",
+    "....HHHHHHHH....",".....HHHHHH.....","................","................"];
+  /* long (Lia) */
+  return [
+    "....HHHHHHHH....","...HHHHHHHHHH...","..HHHHHHHHHHHH..","..HHHHHHHHHHHH..",
+    "..HHSSSSSSSSHH..","..HSSSSSSSSSSH..","..HSSSSSSSSSSH..","..HSSSSSSSSSSH..",
+    "..HSSSSSSSSSSH..","..HSSSSSSSSSSH..","..HSSSSSSSSSSH..","..HSSSSSSSSSSH..",
+    "..HSSSSSSSSSSH..","...SSSSSSSSSS...","....SSSSSSSS....","................"];
+}
+/* Olhos e boca por expressão — desenha sobre o mapa base */
+function drawFace(ctx, charKey, expr){
+  const c = CHARS[charKey] || CHARS.lia;
+  const map = baseMap(c.style).map(r => r.split(""));
+  const px = (x,y,col)=>{ if(map[y] && map[y][x]!==undefined) map[y][x]=col; };
+  const eye = c.eye, dark="#23232b", mouth="#8a3b4d", white="#f5f5f5";
+  // sobrancelhas tristes/bravas
+  if(expr==="triste"){ px(4,5,"B");px(5,6,"B"); px(11,5,"B");px(10,6,"B"); }
+  if(expr==="brava"){ px(4,6,"B");px(5,5,"B"); px(11,6,"B");px(10,5,"B"); }
+  // olhos
+  if(expr==="feliz"){ // olhos fechados (linhas)
+    [4,5,6].forEach(x=>px(x,8,"E")); [9,10,11].forEach(x=>px(x,8,"E"));
+  } else if(expr==="surpresa"){ // olhos bem abertos
+    [4,5].forEach(x=>{px(x,7,"W");px(x,8,"E");px(x,9,"W");});
+    [10,11].forEach(x=>{px(x,7,"W");px(x,8,"E");px(x,9,"W");});
+  } else if(expr==="triste"||expr==="brava"){
+    [4,5].forEach(x=>px(x,8,"E")); [10,11].forEach(x=>px(x,8,"E"));
+  } else { // neutra
+    [4,5].forEach(x=>{px(x,7,"E");px(x,8,"E");}); [10,11].forEach(x=>{px(x,7,"E");px(x,8,"E");});
+  }
+  // boca
+  if(expr==="feliz"){ px(6,12,"M");px(7,13,"M");px(8,13,"M");px(9,12,"M"); }
+  else if(expr==="surpresa"){ px(7,12,"M");px(8,12,"M");px(7,13,"M");px(8,13,"M"); }
+  else if(expr==="triste"){ px(6,13,"M");px(7,12,"M");px(8,12,"M");px(9,13,"M"); }
+  else if(expr==="brava"){ px(6,12,"M");px(7,12,"M");px(8,12,"M");px(9,12,"M"); }
+  else { px(7,12,"M");px(8,12,"M"); }
+  const cols = { H:c.hair, S:c.skin, E:eye, W:white, M:mouth, B:dark };
+  map.forEach((row,y)=>{ row.forEach((ch,x)=>{ const col=cols[ch]; if(col){ ctx.fillStyle=col; ctx.fillRect(x,y,1,1); } }); });
+}
+function drawPortrait(canvas, charKey, expr){
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0,0,16,16);
+  drawFace(ctx, charKey, expr);
+}
+function drawMascot(){
+  const m=document.getElementById("mascot"), ctx=m.getContext("2d");
+  ctx.imageSmoothingEnabled=false;
+  LIA_MAP.forEach((row,y)=>{ for(let x=0;x<16;x++){ const col=LIA_COLORS[row[x]]; if(col){ ctx.fillStyle=col; ctx.fillRect(x,y,1,1); } } });
+}
+
+/* ================= Cena de exemplo (genérica, só um exemplo) ================= */
+function exampleScene(){
+  return {
+    app:"storyforge", version:"1.0.0",
+    name:"Exemplo: Pôr do Sol na Vila",
+    startId:"n1", counter:9,
+    nodes:[
+      {id:"n1", type:"fala", char:"lia", expr:"neutra", text:"O sol já está se pondo na vila. Olha como o céu ficou laranja!", next:"n2"},
+      {id:"n2", type:"fala", char:"yume", expr:"feliz", text:"Ficou lindo! É a minha hora favorita do dia.", next:"n3"},
+      {id:"n3", type:"fala", char:"lia", expr:"neutra", text:"A gente devia aproveitar e dar uma volta antes de escurecer. O que você acha?", next:"n4"},
+      {id:"n4", type:"escolha", char:"yume", expr:"neutra", text:"Vamos passear pela praça ou ficar aqui vendo o pôr do sol?", options:[
+        {text:"Passear pela praça", next:"n5"},
+        {text:"Ficar aqui vendo o pôr do sol", next:"n7"}]},
+      {id:"n5", type:"fala", char:"yume", expr:"feliz", text:"Boa ideia! A praça fica linda com as lanternas acesas.", next:"n6"},
+      {id:"n6", type:"fim", char:"narrador", expr:"neutra", text:"Lia e Yume passearam pela praça até as lanternas acenderem. Fim da cena."},
+      {id:"n7", type:"fala", char:"lia", expr:"feliz", text:"Então vamos ficar. Daqui a vista é a melhor da vila.", next:"n8"},
+      {id:"n8", type:"fim", char:"narrador", expr:"neutra", text:"As duas ficaram ali, vendo o sol se pôr atrás das casinhas. Fim da cena."}
+    ]
+  };
+}
+
+/* ================= Estado ================= */
+const LS_SCENES="storyforge_scenes_v1", LS_CUR="storyforge_current_v1";
+let scenes = {};       // nome -> cena
+let currentName = "";
+let selectedId = null;
+let playId = null;     // nó atual no modo Jogar
+
+const $ = s => document.querySelector(s);
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),1800); }
+function save(){
+  try{ localStorage.setItem(LS_SCENES, JSON.stringify(scenes)); localStorage.setItem(LS_CUR, currentName); }catch(e){}
+}
+function load(){
+  try{
+    const raw = localStorage.getItem(LS_SCENES);
+    if(raw){ scenes = JSON.parse(raw); currentName = localStorage.getItem(LS_CUR) || Object.keys(scenes)[0]; }
+  }catch(e){ scenes={}; }
+  if(!scenes || !Object.keys(scenes).length){ const ex=exampleScene(); scenes={[ex.name]:ex}; currentName=ex.name; }
+  if(!scenes[currentName]) currentName=Object.keys(scenes)[0];
+  save();
+}
+function scene(){ return scenes[currentName]; }
+function nodeById(id){ return scene().nodes.find(n=>n.id===id); }
+function newNodeId(){ const s=scene(); return "n"+(s.counter++); }
+
+/* ================= Estatísticas ================= */
+function reachableIds(){
+  const s=scene(), seen=new Set(), q=[s.startId];
+  while(q.length){ const id=q.shift(); if(!id||seen.has(id)) continue; seen.add(id);
+    const n=nodeById(id); if(!n) continue;
+    if(n.type==="fala" && n.next) q.push(n.next);
+    if(n.type==="escolha") n.options.forEach(o=>{ if(o.next) q.push(o.next); });
+  }
+  return seen;
+}
+function longestPath(){
+  const s=scene(); let best=0;
+  function dfs(id, seen){
+    if(!id || seen.has(id)) return 0;
+    const n=nodeById(id); if(!n) return 0;
+    const s2=new Set(seen); s2.add(id);
+    if(n.type==="fim") return 1;
+    if(n.type==="fala") return 1+dfs(n.next, s2);
+    if(n.type==="escolha") return 1+Math.max(0, ...n.options.map(o=>dfs(o.next, s2)));
+    return 1;
+  }
+  return dfs(s.startId, new Set());
+}
+function stats(){
+  const s=scene();
+  const fins=s.nodes.filter(n=>n.type==="fim").length;
+  const escolhas=s.nodes.filter(n=>n.type==="escolha").length;
+  return { total:s.nodes.length, fins, escolhas, longest:longestPath() };
+}
+
+/* ================= Render: lista de nós ================= */
+function renderStats(){
+  const st=stats();
+  $("#stats").innerHTML =
+    `<div class="stat"><b>${st.total}</b>nós</div>`+
+    `<div class="stat"><b>${st.fins}</b>finais</div>`+
+    `<div class="stat"><b>${st.escolhas}</b>escolhas</div>`+
+    `<div class="stat"><b>${st.longest}</b>caminho mais longo</div>`;
+}
+function renderNodeList(){
+  const s=scene(), reach=reachableIds();
+  const list=$("#nodeList"); list.innerHTML="";
+  s.nodes.forEach(n=>{
+    const div=document.createElement("div");
+    div.className="node"+(n.id===selectedId?" sel":"");
+    div.dataset.id=n.id;
+    const label = n.type==="fala" ? "💬 Fala" : n.type==="escolha" ? "🔀 Escolha" : "🏁 Fim";
+    const who = n.type==="fim" ? (CHARS[n.char]?CHARS[n.char].name:"") : (CHARS[n.char]?CHARS[n.char].name+" · "+EXPR_LABEL[n.expr]:"");
+    let meta="";
+    if(n.type==="fala") meta = "→ " + (n.next ? (nodeById(n.next)? "nó "+n.next : "nó inexistente") : "sem saída");
+    if(n.type==="escolha") meta = n.options.map(o=>`“${o.text}” → ${o.next||"sem saída"}`).join(" · ");
+    if(n.type==="fim") meta = "encerra a cena";
+    const warn = [];
+    if(n.id!==s.startId && !reach.has(n.id)) warn.push("órfão");
+    if(n.type==="fala" && !n.next) warn.push("sem saída");
+    if(n.type==="escolha" && n.options.some(o=>!o.next)) warn.push("opção sem destino");
+    div.innerHTML = `<span class="tag ${n.type}">${label}</span> <b>${n.id}</b> ${n.id===s.startId?'<span class="tag">início</span>':""} ${warn.length?`<span class="warn-badge">⚠ ${warn.join(", ")}</span>`:""}<div class="txt">${escapeHtml(n.text||"")}</div><div class="meta">${who?who+" — ":""}${escapeHtml(meta)}</div>`;
+    div.onclick=()=>{ selectedId=n.id; renderAll(); };
+    list.appendChild(div);
+  });
+}
+function escapeHtml(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+
+/* ================= Render: editor do nó ================= */
+function fillTargetSelect(sel, current){
+  sel.innerHTML = `<option value="">— sem saída —</option>` +
+    scene().nodes.map(n=>`<option value="${n.id}" ${n.id===current?"selected":""}>${n.id} — ${n.type==="fim"?"Fim":escapeHtml((n.text||"").slice(0,40))}</option>`).join("");
+}
+function renderEditor(){
+  const n = selectedId ? nodeById(selectedId) : null;
+  $("#noNodeMsg").classList.toggle("hidden", !!n);
+  $("#nodeEditor").classList.toggle("hidden", !n);
+  if(!n) return;
+  $("#editNodeId").textContent = n.id;
+  $("#fType").value = n.type;
+  $("#charFields").classList.toggle("hidden", n.type==="fim" && false);
+  $("#choiceFields").classList.toggle("hidden", n.type!=="escolha");
+  $("#fimFields").classList.toggle("hidden", n.type!=="fim");
+  $("#falaNextWrap").classList.toggle("hidden", n.type!=="fala");
+  if(n.type==="fala"){
+    $("#fChar").value=n.char; $("#fExpr").value=n.expr; $("#fText").value=n.text||"";
+    fillTargetSelect($("#fNext"), n.next||"");
+  }
+  if(n.type==="escolha"){
+    $("#fChar").value=n.char; $("#fExpr").value=n.expr; $("#fChoiceText").value=n.text||"";
+    renderOptions(n);
+  }
+  if(n.type==="fim"){
+    $("#fChar").value=n.char; $("#fExpr").value=n.expr; $("#fEndText").value=n.text||"";
+  }
+  drawPortrait($("#previewPortrait"), n.char, n.expr);
+}
+function renderOptions(n){
+  const box=$("#optList"); box.innerHTML="";
+  n.options.forEach((o,i)=>{
+    const row=document.createElement("div"); row.className="opt-row";
+    const inp=document.createElement("input"); inp.value=o.text; inp.placeholder="Texto da opção";
+    inp.oninput=()=>{ o.text=inp.value; save(); renderNodeList(); renderStats(); };
+    const sel=document.createElement("select");
+    sel.innerHTML = `<option value="">— sem destino —</option>` + scene().nodes.filter(x=>x.id!==n.id).map(x=>`<option value="${x.id}" ${x.id===o.next?"selected":""}>${x.id} — ${escapeHtml((x.text||"").slice(0,30))}</option>`).join("");
+    sel.onchange=()=>{ o.next=sel.value||null; save(); renderNodeList(); renderStats(); };
+    const del=document.createElement("button"); del.className="ghost small danger"; del.textContent="✕";
+    del.onclick=()=>{ if(n.options.length<=2){ toast("Uma escolha precisa de ao menos 2 opções."); return; } n.options.splice(i,1); save(); renderAll(); };
+    row.append(inp, sel, del); box.appendChild(row);
+  });
+}
+function renderSceneSelect(){
+  const sel=$("#sceneSelect");
+  sel.innerHTML = Object.keys(scenes).map(k=>`<option ${k===currentName?"selected":""}>${escapeHtml(k)}</option>`).join("");
+}
+function renderGallery(){
+  const g=$("#charGallery"); g.innerHTML="";
+  Object.keys(CHARS).forEach(k=>{
+    const wrap=document.createElement("div"); wrap.style.textAlign="center";
+    const c=document.createElement("canvas"); c.width=16; c.height=16;
+    c.style.cssText="width:64px;height:64px;image-rendering:pixelated;border-radius:10px;background:#241a2e;border:2px solid var(--line)";
+    drawPortrait(c, k, "feliz");
+    const lab=document.createElement("div"); lab.style.cssText="font-size:13px;margin-top:4px"; lab.textContent=CHARS[k].name;
+    wrap.append(c, lab); g.appendChild(wrap);
+  });
+}
+function renderAll(){ renderSceneSelect(); renderStats(); renderNodeList(); renderEditor(); }
+
+/* ================= Ações do editor ================= */
+function addNode(type){
+  const s=scene(); const n={id:newNodeId(), type, char:"lia", expr:"neutra", text:""};
+  if(type==="fala"){ n.text="Nova fala..."; n.next=null; }
+  if(type==="escolha"){ n.text="O que fazer agora?"; n.options=[{text:"Opção 1", next:null},{text:"Opção 2", next:null}]; }
+  if(type==="fim"){ n.char="narrador"; n.text="Fim da cena."; }
+  s.nodes.push(n); selectedId=n.id; save(); renderAll();
+  toast("Nó "+n.id+" criado.");
+}
+function bindEditor(){
+  $("#fType").onchange=e=>{ const n=nodeById(selectedId); if(!n) return;
+    n.type=e.target.value;
+    if(n.type==="fala"){ n.text=n.text||"Nova fala..."; n.next=n.next||null; delete n.options; }
+    if(n.type==="escolha"){ n.options=n.options||[{text:"Opção 1",next:null},{text:"Opção 2",next:null}]; delete n.next; }
+    if(n.type==="fim"){ delete n.options; delete n.next; }
+    save(); renderAll(); };
+  $("#fChar").onchange=e=>{ const n=nodeById(selectedId); n.char=e.target.value; save(); renderAll(); };
+  $("#fExpr").onchange=e=>{ const n=nodeById(selectedId); n.expr=e.target.value; save(); renderAll(); };
+  $("#fText").oninput=e=>{ const n=nodeById(selectedId); n.text=e.target.value; save(); renderNodeList(); renderStats(); };
+  $("#fNext").onchange=e=>{ const n=nodeById(selectedId); n.next=e.target.value||null; save(); renderNodeList(); renderStats(); };
+  $("#fChoiceText").oninput=e=>{ const n=nodeById(selectedId); n.text=e.target.value; save(); renderNodeList(); renderStats(); };
+  $("#fEndText").oninput=e=>{ const n=nodeById(selectedId); n.text=e.target.value; save(); renderNodeList(); renderStats(); };
+  $("#btnAddOpt").onclick=()=>{ const n=nodeById(selectedId); if(n.options.length>=4){ toast("No máximo 4 opções por escolha."); return; } n.options.push({text:"Nova opção", next:null}); save(); renderAll(); };
+  $("#btnDelNode").onclick=()=>{
+    const s=scene(); const n=nodeById(selectedId); if(!n) return;
+    if(s.nodes.length<=1){ toast("A cena precisa de ao menos 1 nó."); return; }
+    s.nodes=s.nodes.filter(x=>x.id!==n.id);
+    s.nodes.forEach(x=>{ if(x.next===n.id) x.next=null; if(x.options) x.options.forEach(o=>{ if(o.next===n.id) o.next=null; }); });
+    if(s.startId===n.id) s.startId=s.nodes[0].id;
+    selectedId=s.nodes[0]?s.nodes[0].id:null;
+    save(); renderAll(); toast("Nó "+n.id+" excluído.");
+  };
+  $("#btnAddFala").onclick=()=>addNode("fala");
+  $("#btnAddEscolha").onclick=()=>addNode("escolha");
+  $("#btnAddFim").onclick=()=>addNode("fim");
+  $("#sceneSelect").onchange=e=>{ currentName=e.target.value; selectedId=scene().nodes[0]?scene().nodes[0].id:null; save(); renderAll(); };
+  $("#btnNewScene").onclick=()=>{
+    const name=prompt("Nome da nova cena:", "Nova cena");
+    if(!name) return;
+    if(scenes[name]){ toast("Já existe uma cena com esse nome."); return; }
+    const s={app:"storyforge", version:"1.0.0", name, startId:"n1", counter:2,
+      nodes:[{id:"n1", type:"fala", char:"lia", expr:"neutra", text:"Primeira fala da cena...", next:null}]};
+    scenes[name]=s; currentName=name; selectedId="n1"; save(); renderAll();
+  };
+  $("#btnDupScene").onclick=()=>{
+    const copy=JSON.parse(JSON.stringify(scene()));
+    let name=scene().name+" (cópia)", i=2;
+    while(scenes[name]) name=scene().name+" (cópia "+(i++)+")";
+    copy.name=name; scenes[name]=copy; currentName=name; selectedId=copy.nodes[0].id; save(); renderAll();
+    toast("Cena duplicada.");
+  };
+  $("#btnDelScene").onclick=()=>{
+    if(Object.keys(scenes).length<=1){ toast("Precisa existir ao menos 1 cena."); return; }
+    if(!confirm("Excluir a cena \""+currentName+"\"?")) return;
+    delete scenes[currentName]; currentName=Object.keys(scenes)[0]; selectedId=scene().nodes[0].id; save(); renderAll();
+  };
+}
+
+/* ================= Exportar / importar ================= */
+function downloadBlob(blob, name){ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); }
+function sceneToTxt(s){
+  const lines=[`# ${s.name}`, "", "Roteiro exportado do StoryForge", ""];
+  const seen=new Set(); let id=s.startId;
+  // roteiro linear seguindo o primeiro caminho + lista de todos os nós
+  s.nodes.forEach(n=>{
+    const who=n.type==="fim"?"NARRADOR":(CHARS[n.char]?CHARS[n.char].name.toUpperCase():"");
+    if(n.type==="fala") lines.push(`${who}: ${n.text}`);
+    else if(n.type==="escolha"){ lines.push(`[ESCOLHA] ${n.text}`); n.options.forEach(o=>lines.push(`  → ${o.text} (vai para ${o.next||"?"})`)); }
+    else lines.push(`[FIM] ${n.text}`);
+    lines.push("");
+  });
+  return lines.join("\n");
+}
+function validateScene(obj){
+  if(!obj || typeof obj!=="object") return "O arquivo não é um JSON de cena válido.";
+  if(obj.app && obj.app!=="storyforge") return "Esse JSON não é do StoryForge.";
+  if(!Array.isArray(obj.nodes) || !obj.nodes.length) return "A cena precisa de ao menos 1 nó.";
+  for(const n of obj.nodes){
+    if(!n.id || !["fala","escolha","fim"].includes(n.type)) return "Nó inválido: "+JSON.stringify(n).slice(0,80);
+    if(n.type==="escolha" && (!Array.isArray(n.options) || n.options.length<2)) return "Toda escolha precisa de ao menos 2 opções.";
+    if(!CHARS[n.char]) n.char="narrador";
+    if(!EXPRS.includes(n.expr)) n.expr="neutra";
+  }
+  if(!obj.startId || !obj.nodes.some(n=>n.id===obj.startId)) obj.startId=obj.nodes[0].id;
+  obj.app="storyforge"; obj.version="1.0.0";
+  if(!obj.name) obj.name="Cena importada";
+  if(!obj.counter) obj.counter=obj.nodes.length+1;
+  return null;
+}
+function bindExport(){
+  $("#btnExportJson").onclick=()=>{
+    const s=scene();
+    downloadBlob(new Blob([JSON.stringify(s,null,2)],{type:"application/json"}), s.name.replace(/[^\w-]+/g,"-")+".storyforge.json");
+    toast("JSON exportado.");
+  };
+  $("#btnExportTxt").onclick=()=>{
+    const s=scene();
+    downloadBlob(new Blob([sceneToTxt(s)],{type:"text/plain"}), s.name.replace(/[^\w-]+/g,"-")+".roteiro.txt");
+    toast("Roteiro exportado.");
+  };
+  $("#btnImportJson").onclick=()=>$("#fileImport").click();
+  $("#fileImport").onchange=e=>{
+    const f=e.target.files[0]; if(!f) return;
+    const r=new FileReader();
+    r.onload=()=>{
+      let obj; try{ obj=JSON.parse(r.result); }catch(err){ toast("JSON inválido — não consegui ler o arquivo."); e.target.value=""; return; }
+      const err=validateScene(obj);
+      if(err){ toast(err); e.target.value=""; return; }
+      let name=obj.name, i=2; while(scenes[name]) name=obj.name+" ("+(i++)+")";
+      obj.name=name; scenes[name]=obj; currentName=name; selectedId=obj.nodes[0].id;
+      save(); renderAll(); toast("Cena \""+name+"\" importada.");
+      e.target.value="";
+    };
+    r.readAsText(f);
+  };
+}
+
+/* ================= Modo Jogar ================= */
+function showPlay(){
+  $("#editorView").classList.add("hidden");
+  $("#playView").style.display="block";
+  $("#btnPlayTop").classList.add("hidden");
+  $("#btnEditorTop").classList.remove("hidden");
+  playId=scene().startId;
+  renderPlay();
+}
+function showEditor(){
+  $("#playView").style.display="none";
+  $("#editorView").classList.remove("hidden");
+  $("#btnPlayTop").classList.remove("hidden");
+  $("#btnEditorTop").classList.add("hidden");
+}
+function renderPlay(){
+  const box=$("#playContent");
+  const n=nodeById(playId);
+  if(!n){ box.innerHTML=`<div class="endbox"><div class="big">Cena vazia</div><p style="color:var(--mut)">Volte ao editor e crie nós para esta cena.</p></div>`; return; }
+  const charName = CHARS[n.char] ? CHARS[n.char].name : "";
+  const exprLabel = EXPR_LABEL[n.expr] || "";
+  const who = `<div class="who"><canvas id="playPortrait" width="16" height="16"></canvas><div><div class="name">${escapeHtml(charName)}</div><div class="expr">${escapeHtml(exprLabel)}${n.type==="escolha"?" · escolha":""}</div></div></div>`;
+  if(n.type==="fim"){
+    box.innerHTML = who + `<div class="endbox"><div class="big">🏁 Fim da cena</div><p style="font-size:17px;line-height:1.5">${escapeHtml(n.text||"")}</p><button id="btnPlayAgain">↺ Jogar de novo</button></div>`;
+    drawPortrait($("#playPortrait"), n.char, n.expr);
+    $("#btnPlayAgain").onclick=()=>{ playId=scene().startId; renderPlay(); };
+    return;
+  }
+  if(n.type==="escolha"){
+    box.innerHTML = who + `<div class="dlg" id="dlgBox">${escapeHtml(n.text||"")}<div class="hint">Escolha um caminho:</div></div><div class="choices" id="choiceBox"></div>`;
+    drawPortrait($("#playPortrait"), n.char, n.expr);
+    const cb=$("#choiceBox");
+    n.options.forEach(o=>{
+      const b=document.createElement("button");
+      b.textContent=o.text;
+      b.onclick=()=>{ if(!o.next){ toast("Essa opção não leva a lugar nenhum."); return; } playId=o.next; renderPlay(); };
+      cb.appendChild(b);
+    });
+    return;
+  }
+  // fala
+  box.innerHTML = who + `<div class="dlg" id="dlgBox">${escapeHtml(n.text||"")}<div class="hint">Clique aqui ou aperte Espaço para continuar ▸</div></div>`;
+  drawPortrait($("#playPortrait"), n.char, n.expr);
+  $("#dlgBox").onclick=advancePlay;
+}
+function advancePlay(){
+  const n=nodeById(playId);
+  if(!n || n.type!=="fala") return;
+  if(!n.next){ toast("Esta fala não tem continuação."); return; }
+  playId=n.next; renderPlay();
+}
+function bindPlay(){
+  $("#btnPlayTop").onclick=showPlay;
+  $("#btnEditorTop").onclick=showEditor;
+  $("#btnBackEditor").onclick=showEditor;
+  $("#btnRestart").onclick=()=>{ playId=scene().startId; renderPlay(); };
+  document.addEventListener("keydown", e=>{
+    if($("#playView").style.display!=="block") return;
+    if(e.code==="Space"){ e.preventDefault(); advancePlay(); }
+  });
+}
+
+/* ================= Init ================= */
+function init(){
+  load();
+  selectedId=scene().nodes[0]?scene().nodes[0].id:null;
+  // selects de personagem/expressão
+  $("#fChar").innerHTML = Object.keys(CHARS).map(k=>`<option value="${k}">${CHARS[k].name}</option>`).join("");
+  $("#fExpr").innerHTML = EXPRS.map(e=>`<option value="${e}">${EXPR_LABEL[e]}</option>`).join("");
+  drawMascot();
+  renderGallery();
+  renderAll();
+  bindEditor(); bindExport(); bindPlay();
+}
+init();
+</script>
+</body>
+</html>
